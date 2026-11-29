@@ -11,6 +11,10 @@ Env vars:
   MQTT_PORT                 optional, default 1883
   MQTT_USERNAME             optional
   MQTT_PASSWORD             optional
+  MQTT_TLS                  optional, default false; implied by the three below
+  MQTT_CA_CERT              optional, CA certificate (PEM) for a private CA
+  MQTT_CLIENT_CERT          optional, client certificate (PEM); needs MQTT_CLIENT_KEY
+  MQTT_CLIENT_KEY           optional, client certificate's private key (PEM)
   MQTT_DISCOVERY_PREFIX     optional, default "homeassistant"
   MQTT_TOPIC_PREFIX         optional, default "media2mqtt"
   GROUP_NAME                optional, default "Now Playing"
@@ -54,6 +58,35 @@ _APP_SENSORS: dict[str, tuple[str, str]] = {
 # There is one coordinator per broker, so its entities are keyed on a fixed ID
 # and GROUP_DEVICE_NAME stays display-only.
 _GROUP_ID = "media2mqtt"
+
+
+# Duplicated from main.py: coordinator.py ships alone and can't import it.
+_TLS_TRUE = ("true", "1", "yes")
+_TLS_FALSE = ("false", "0", "no")
+
+
+def _mqtt_tls_from_env(environ) -> dict | None:
+    """Return paho tls_set() kwargs from the MQTT_TLS / MQTT_*_CERT / MQTT_CLIENT_KEY
+    env vars, or None for plain TCP. Raises ValueError on a conflicting combination."""
+    raw = environ.get("MQTT_TLS", "").strip().lower()
+    if raw and raw not in _TLS_TRUE + _TLS_FALSE:
+        raise ValueError(f"MQTT_TLS must be true or false, got {environ['MQTT_TLS']!r}")
+    files = {
+        name: environ.get(name) or None
+        for name in ("MQTT_CA_CERT", "MQTT_CLIENT_CERT", "MQTT_CLIENT_KEY")
+    }
+    set_files = [name for name, path in files.items() if path]
+    if raw in _TLS_FALSE and set_files:
+        raise ValueError(f"MQTT_TLS is false but {', '.join(set_files)} is set")
+    if bool(files["MQTT_CLIENT_CERT"]) != bool(files["MQTT_CLIENT_KEY"]):
+        raise ValueError("MQTT_CLIENT_CERT and MQTT_CLIENT_KEY must be set together")
+    if raw not in _TLS_TRUE and not set_files:
+        return None
+    return {
+        "ca_certs": files["MQTT_CA_CERT"],
+        "certfile": files["MQTT_CLIENT_CERT"],
+        "keyfile": files["MQTT_CLIENT_KEY"],
+    }
 
 
 def _require_env(name: str) -> str:
@@ -121,6 +154,7 @@ class Coordinator:
         topic_prefix: str,
         group_name: str,
         group_device_name: str,
+        tls: dict | None = None,
     ):
         self.discovery_prefix = discovery_prefix
         self.topic_prefix = topic_prefix
@@ -160,6 +194,12 @@ class Coordinator:
         )
         if username:
             self.client.username_pw_set(username, password)
+        if tls:
+            try:
+                self.client.tls_set(**tls)
+            except OSError as exc:  # covers ssl.SSLError (bad cert/key) and missing files
+                _LOGGER.error("Failed to set up MQTT TLS: %s", exc)
+                sys.exit(1)
         self.client.on_connect = self._on_connect
         self.client.on_disconnect = self._on_disconnect
         self.client.on_message = self._on_message
@@ -461,6 +501,11 @@ def main() -> None:
     topic_prefix = os.environ.get("MQTT_TOPIC_PREFIX", "media2mqtt")
     group_name = os.environ.get("GROUP_NAME", "Now Playing")
     group_device_name = os.environ.get("GROUP_DEVICE_NAME", "media2mqtt")
+    try:
+        mqtt_tls = _mqtt_tls_from_env(os.environ)
+    except ValueError as exc:
+        _LOGGER.error("Invalid MQTT TLS config: %s", exc)
+        sys.exit(1)
 
     coordinator = Coordinator(
         host=mqtt_host,
@@ -471,6 +516,7 @@ def main() -> None:
         topic_prefix=topic_prefix,
         group_name=group_name,
         group_device_name=group_device_name,
+        tls=mqtt_tls,
     )
     coordinator.publish_discovery()
 

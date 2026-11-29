@@ -99,6 +99,10 @@ Located at `/opt/homebrew/etc/media2mqtt/config` (Homebrew) or `~/.local/share/m
 | `MQTT_PORT` | no | `1883` | MQTT broker port |
 | `MQTT_USERNAME` | no | | MQTT broker username |
 | `MQTT_PASSWORD` | no | | MQTT broker password |
+| `MQTT_TLS` | no | `false` | Connect over TLS, verifying the broker against the system trust store. Implied by any of the three below ([TLS](#tls)) |
+| `MQTT_CA_CERT` | no | | Path to a CA certificate (PEM) to verify the broker against, for a private CA |
+| `MQTT_CLIENT_CERT` | no | | Path to a client certificate (PEM) for brokers that require one. Needs `MQTT_CLIENT_KEY` |
+| `MQTT_CLIENT_KEY` | no | | Path to the client certificate's private key (PEM, unencrypted) |
 | `MQTT_DISCOVERY_PREFIX` | no | `homeassistant` | HA discovery topic prefix |
 | `MQTT_TOPIC_PREFIX` | no | `media2mqtt` | State/attribute topic prefix |
 | `DEVICE_NAME` | no | Mac hostname | Device name in Home Assistant (display-only; IDs and topics use the [device ID](#sensors)) |
@@ -107,6 +111,10 @@ Located at `/opt/homebrew/etc/media2mqtt/config` (Homebrew) or `~/.local/share/m
 | `LASTFM_SESSION_KEY` | no | | Set to enable [scrobbling](#scrobbling) (see below for how to get one) |
 | `LASTFM_API_KEY` | no | media2mqtt's shared app key | Only needed if you want to use your own Last.fm API app instead |
 | `LASTFM_API_SECRET` | no | media2mqtt's shared app secret | Only needed alongside a custom `LASTFM_API_KEY` |
+
+### TLS
+
+Set `MQTT_PORT` to the broker's TLS listener (usually `8883`); the broker's certificate must match `MQTT_HOST`. Point the cert variables at absolute paths (e.g. `/opt/homebrew/etc/media2mqtt/certs/ca.crt`) readable by the user the service runs as. With a client certificate, `MQTT_USERNAME` / `MQTT_PASSWORD` can be left out if the broker uses the certificate as the login. Certificates are read once at startup, so restart after renewing them. The [coordinator](#grouped-media_player-multi-mac) takes the same variables.
 
 ## Scrobbling
 
@@ -213,6 +221,10 @@ python3 coordinator.py
 | `MQTT_PORT` | no | `1883` | MQTT broker port |
 | `MQTT_USERNAME` | no | | MQTT broker username |
 | `MQTT_PASSWORD` | no | | MQTT broker password |
+| `MQTT_TLS` | no | `false` | Connect over TLS, verifying the broker against the system trust store. Implied by any of the three below ([TLS](#tls)) |
+| `MQTT_CA_CERT` | no | | Path to a CA certificate (PEM) to verify the broker against, for a private CA |
+| `MQTT_CLIENT_CERT` | no | | Path to a client certificate (PEM) for brokers that require one. Needs `MQTT_CLIENT_KEY` |
+| `MQTT_CLIENT_KEY` | no | | Path to the client certificate's private key (PEM, unencrypted) |
 | `MQTT_DISCOVERY_PREFIX` | no | `homeassistant` | HA discovery topic prefix |
 | `MQTT_TOPIC_PREFIX` | no | `media2mqtt` | State/attribute topic prefix |
 | `GROUP_NAME` | no | `Now Playing` | Display name of the grouped entity |

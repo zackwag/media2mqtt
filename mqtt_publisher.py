@@ -7,6 +7,7 @@ import json
 import logging
 import queue
 import subprocess
+import sys
 import threading
 import time
 from collections.abc import Callable
@@ -83,6 +84,7 @@ class MqttPublisher:
         topic_prefix: str,
         device_id: str,
         device_name: str,
+        tls: dict | None = None,
     ):
         self.host = host
         self.port = port
@@ -115,6 +117,12 @@ class MqttPublisher:
         )
         if username:
             self.client.username_pw_set(username, password)
+        if tls:
+            try:
+                self.client.tls_set(**tls)
+            except OSError as exc:  # covers ssl.SSLError (bad cert/key) and missing files
+                _LOGGER.error("Failed to set up MQTT TLS: %s", exc)
+                sys.exit(1)
         self.client.on_connect = self._on_connect
         self.client.on_disconnect = self._on_disconnect
         self.client.on_message = self._on_message

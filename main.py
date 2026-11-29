@@ -5,6 +5,10 @@ Env vars:
   MQTT_PORT                 optional, default 1883
   MQTT_USERNAME             optional
   MQTT_PASSWORD             optional
+  MQTT_TLS                  optional, default false; implied by the three below
+  MQTT_CA_CERT              optional, CA certificate (PEM) for a private CA
+  MQTT_CLIENT_CERT          optional, client certificate (PEM); needs MQTT_CLIENT_KEY
+  MQTT_CLIENT_KEY           optional, client certificate's private key (PEM)
   MQTT_DISCOVERY_PREFIX     optional, default "homeassistant"
   MQTT_TOPIC_PREFIX         optional, default "media2mqtt"
   DEVICE_NAME               optional, default is the Mac's hostname. Display-only:
@@ -59,6 +63,34 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(mess
 _LOGGER = logging.getLogger("media2mqtt")
 
 
+_TLS_TRUE = ("true", "1", "yes")
+_TLS_FALSE = ("false", "0", "no")
+
+
+def _mqtt_tls_from_env(environ) -> dict | None:
+    """Return paho tls_set() kwargs from the MQTT_TLS / MQTT_*_CERT / MQTT_CLIENT_KEY
+    env vars, or None for plain TCP. Raises ValueError on a conflicting combination."""
+    raw = environ.get("MQTT_TLS", "").strip().lower()
+    if raw and raw not in _TLS_TRUE + _TLS_FALSE:
+        raise ValueError(f"MQTT_TLS must be true or false, got {environ['MQTT_TLS']!r}")
+    files = {
+        name: environ.get(name) or None
+        for name in ("MQTT_CA_CERT", "MQTT_CLIENT_CERT", "MQTT_CLIENT_KEY")
+    }
+    set_files = [name for name, path in files.items() if path]
+    if raw in _TLS_FALSE and set_files:
+        raise ValueError(f"MQTT_TLS is false but {', '.join(set_files)} is set")
+    if bool(files["MQTT_CLIENT_CERT"]) != bool(files["MQTT_CLIENT_KEY"]):
+        raise ValueError("MQTT_CLIENT_CERT and MQTT_CLIENT_KEY must be set together")
+    if raw not in _TLS_TRUE and not set_files:
+        return None
+    return {
+        "ca_certs": files["MQTT_CA_CERT"],
+        "certfile": files["MQTT_CLIENT_CERT"],
+        "keyfile": files["MQTT_CLIENT_KEY"],
+    }
+
+
 def _require_env(name: str) -> str:
     value = os.environ.get(name)
     if not value:
@@ -88,6 +120,11 @@ def main() -> None:
         k.strip().lower() for k in os.environ.get("ENABLED_APPS", "music").split(",")
     ]
     poll_interval = int(os.environ.get("POLL_INTERVAL_SECONDS", "1"))
+    try:
+        mqtt_tls = _mqtt_tls_from_env(os.environ)
+    except ValueError as exc:
+        _LOGGER.error("Invalid MQTT TLS config: %s", exc)
+        sys.exit(1)
 
     nowplaying_bin = find_nowplaying_cli()
     if not nowplaying_bin:
@@ -131,6 +168,7 @@ def main() -> None:
         topic_prefix=topic_prefix,
         device_id=device_id,
         device_name=device_name,
+        tls=mqtt_tls,
     )
 
     object_ids: dict[str, str] = {}
