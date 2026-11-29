@@ -1,5 +1,17 @@
 # Changelog
 
+## [3.4.0](https://github.com/zackwag/media2mqtt/compare/v3.3.0...v3.4.0) (2026-11-29)
+
+
+### Features
+
+* TLS and client certificate options for the MQTT connection ([#81](https://github.com/zackwag/media2mqtt/issues/81)) ([9ecc731](https://github.com/zackwag/media2mqtt/commit/9ecc73140c74e4a93775a8adecc835d84becf165))
+
+
+### Bug Fixes
+
+* treat an empty MQTT_PORT as unset ([#80](https://github.com/zackwag/media2mqtt/issues/80)) ([259e517](https://github.com/zackwag/media2mqtt/commit/259e5174bb0751dbfe60de3ebadf225b2de9675f))
+
 ## [3.3.0](https://github.com/zackwag/media2mqtt/compare/v3.2.0...v3.3.0) (2026-11-11)
 
 
