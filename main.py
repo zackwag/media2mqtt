@@ -78,7 +78,7 @@ def _parse_float(value: str | None) -> float | None:
 
 def main() -> None:
     mqtt_host = _require_env("MQTT_HOST")
-    mqtt_port = int(os.environ.get("MQTT_PORT", "1883"))
+    mqtt_port = int(os.environ.get("MQTT_PORT") or "1883")
     mqtt_username = os.environ.get("MQTT_USERNAME")
     mqtt_password = os.environ.get("MQTT_PASSWORD")
     discovery_prefix = os.environ.get("MQTT_DISCOVERY_PREFIX", "homeassistant")
